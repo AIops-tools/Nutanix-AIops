@@ -39,11 +39,13 @@ you connect it with: connect with a Prism Central account holding only a
 read-only (Viewer) role, and the writes fail at the server — the place that
 actually owns the permission.
 
-So there is no read-only switch, no policy file, no approval gate to configure. The
-one thing the tool guarantees is that nothing is silent: **every call, over MCP and
-over the CLI alike, lands an audit row** in `~/.nutanix-aiops/audit.db`, and
-destructive writes still capture their before-state and record an inverse where one
-exists.
+So there is no read-only switch, no policy file, no approval gate to configure.
+MCP tools and platform CLI commands use the bundled audit path at `~/.nutanix-aiops/audit.db`.
+Real platform writes require a durable pending audit intent before execution;
+an unavailable audit store prevents those writes. An unfinished final update
+remains pending for explicit reconciliation. Read-audit persistence failures
+are reported by audit health and diagnostics. Supported reversible writes
+record an inverse only when the actual prior state is available.
 
 > Each tool declares a `risk_level`, carried into the audit row as a descriptive
 > tier (none/confirm/review) — so a reviewer can see at a glance that a row was a
@@ -172,7 +174,7 @@ Every MCP tool passes through the bundled `@governed_tool` harness:
 ## Credentials
 
 The Prism Central password is stored **encrypted** in
-`~/.nutanix-aiops/secrets.enc` (Fernet + scrypt) — never plaintext on disk.
+`~/.nutanix-aiops/secrets.enc` (Fernet + scrypt).
 Unlock with a master password from `NUTANIX_AIOPS_MASTER_PASSWORD` (MCP/CI) or an
 interactive prompt (CLI). The non-secret connection details (host, port,
 username, verify_ssl) live in `~/.nutanix-aiops/config.yaml`. A legacy plaintext
@@ -200,3 +202,24 @@ env var `NUTANIX_<TARGET>_PASSWORD` is honoured as a fallback.
 Missing a tool, an API dialect, or a workflow? **Open an issue or PR** —
 feedback and contributions are welcome.
 </content>
+
+## Sensitive credential input
+
+`nutanix-aiops secret set <target>` keeps the existing hidden terminal prompt.
+For automation, provide the credential through redirected standard input:
+
+```bash
+nutanix-aiops secret set primary --stdin < /protected/path/credential.txt
+```
+
+Inject `NUTANIX_AIOPS_MASTER_PASSWORD` through your existing runtime secret mechanism when
+running noninteractively; stdin carries the target credential, not the master
+password. Input is bounded to 65,536 characters and removes exactly one final
+LF or CRLF, preserving all other whitespace. Protect and manage any source
+file separately. Python text-stream decoding can normalize source line endings.
+`--value` remains compatible but warns on stderr because a
+command-line value can appear in shell history or process listings.
+
+The store encrypts `secrets.enc`; this does not erase legacy `.env`/`.env.migrated`,
+client-configuration files, backups, or other plaintext copies. Review and
+remove those copies under your own retention procedure after verification.
