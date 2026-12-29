@@ -1,5 +1,13 @@
 # Live verification — Nutanix Prism Central
 
+## Response integrity — v0.14.3 (2026-12-29)
+
+Reject empty, null or undecodable JSON reads with an explicit API error. Keep legitimate empty write acknowledgements. Route malformed nonempty write responses through the existing uncertain-outcome path. Validate each inventory page before aggregation and reject unreadable ETag reads.
+
+Local regressions in `tests/test_response_integrity.py` exercise HTTPX response decoding with a mock transport. No new live deployment verification is claimed. These checks cover the tested paths and do not validate every upstream response schema.
+
+References include [HTTP 204 semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.5), [JSON syntax](https://www.rfc-editor.org/rfc/rfc8259.html#section-2). The decision to require data for a JSON read is a client contract.
+
 `nutanix-aiops` is exercised by a **mock-only test suite** (`uv run pytest`, no
 real Prism Central). It has **not** yet been validated end-to-end against a live
 Prism Central deployment. This document records that status honestly and defines

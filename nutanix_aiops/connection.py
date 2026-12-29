@@ -126,17 +126,31 @@ class NutanixConnection:
         return resp
 
     @staticmethod
-    def _json(resp: Any) -> Any:
-        if not resp.content:
+    def _json(resp: Any, method: str, path: str) -> Any:
+        read = method.upper() == "GET"
+        if not resp.content and not read:
             return {}
         try:
-            return resp.json()
-        except ValueError:
-            return {}
+            data = resp.json() if resp.content else None
+        except (ValueError, RecursionError):
+            if not read:
+                raise httpx.RemoteProtocolError(
+                    "Invalid write response. Verify the operation before retrying."
+                ) from None
+            raise NutanixApiError(
+                "Invalid JSON response. Check the API endpoint and any proxy or login page.",
+                status_code=resp.status_code, path=path,
+            ) from None
+        if data is None and read:
+            raise NutanixApiError(
+                "Expected JSON data, received an empty or null response.",
+                status_code=resp.status_code, path=path,
+            )
+        return data
 
     def request(self, method: str, path: str, **kwargs: Any) -> Any:
         """Issue a request and return parsed JSON."""
-        return self._json(self._raw(method, path, **kwargs))
+        return self._json(self._raw(method, path, **kwargs), method, path)
 
     def get(self, path: str, **kwargs: Any) -> Any:
         return self.request("GET", path, **kwargs)
@@ -153,7 +167,7 @@ class NutanixConnection:
         resp = self._raw("GET", path, **kwargs)
         headers = getattr(resp, "headers", {}) or {}
         etag = headers.get("ETag") or headers.get("X-Nutanix-Entity-Tag") or ""
-        return self._json(resp), etag
+        return self._json(resp, "GET", path), etag
 
     def mutate(
         self, method: str, path: str, *, etag: str | None = None, json: Any = None
@@ -193,8 +207,9 @@ class NutanixConnection:
             q["$page"] = page
             q["$limit"] = limit
             body = self.get(path, params=q)
-            rows = body.get("data", []) if isinstance(body, dict) else (body or [])
-            rows = [r for r in rows if isinstance(r, dict)]
+            rows = body.get("data") if isinstance(body, dict) else body
+            if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+                raise NutanixApiError("Expected a collection of objects on every page.", path=path)
             collected.extend(rows)
             if len(rows) < limit:  # last page
                 break

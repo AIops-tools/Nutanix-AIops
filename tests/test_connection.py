@@ -151,16 +151,18 @@ def test_transport_error_is_translated_to_reachability_message():
 
 
 @pytest.mark.unit
-def test_empty_and_invalid_body_json_degrade_to_empty_dict():
+def test_empty_and_invalid_body_json_raises():
     conn, _ = _conn(lambda *a, **k: FakeResponse(content=b"", json_body={"x": 1}))
-    assert conn.get("/api/thing/1") == {}  # no content → {}
+    with pytest.raises(NutanixApiError):
+        conn.get("/api/thing/1")
 
     class BadJson(FakeResponse):
         def json(self):
             raise ValueError("not json")
 
     conn2, _ = _conn(lambda *a, **k: BadJson(content=b"garbage"))
-    assert conn2.get("/api/thing/1") == {}
+    with pytest.raises(NutanixApiError):
+        conn2.get("/api/thing/1")
 
 
 @pytest.mark.unit
