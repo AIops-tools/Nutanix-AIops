@@ -136,7 +136,7 @@ nutanix-aiops vm list                  # AHV + ESXi VMs
 Run as an MCP server (stdio):
 
 ```bash
-export NUTANIX_AIOPS_MASTER_PASSWORD=...   # unlock the encrypted secret store non-interactively
+# Have your launcher inject NUTANIX_AIOPS_MASTER_PASSWORD before starting this process.
 nutanix-aiops mcp
 ```
 

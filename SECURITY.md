@@ -61,7 +61,7 @@ writes capture before-state and, where a safe inverse exists, record an undo
 token.
 
 ### SSL/TLS Verification
-`verify_ssl` defaults to true; disable only for self-signed lab certificates.
+`verify_ssl` defaults to true; trust the issuing CA and keep verification enabled.
 
 ### Prompt-Injection Protection
 All server-returned text (VM/cluster names, alert titles, extIds, event fields)
